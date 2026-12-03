@@ -1,252 +1,146 @@
-/* Data */
-let todos = [
-    { "id": "1", "text": "Task 1", "hours": 1, "completed": true },
-    { "id": "2", "text": "Task 2", "hours": 2, "completed": false }
-];
+const taskInput = document.getElementById("taskInput");
+const hoursInput = document.getElementById("hours");
+const addButton = document.querySelector(".add_button");
+const taskList = document.getElementById("task_list");
+const markAllButton = document.querySelector(".mark-all-done");
+const clearButton = document.querySelector(".clear-completed");
+const filterButtons = document.querySelectorAll("nav button");
 
-let currentFilter = "all";
+addButton.addEventListener("click", function() {
+    const taskName = taskInput.value.trim();
+    const hours = Number(hoursInput.value);
 
-/* DOM Elements */
-const list = document.getElementById("todo-list");
+    if (taskName === "") {
+        alert("Please enter a task!");
+        return;
+    }
 
-const form = document.getElementById("todo-form");
-const input = document.getElementById("todo-input");
-const hoursInput = document.getElementById("hours-input");
+    if (hours < 0 || hoursInput.value === "") {
+        alert("Please enter a valid number of hours!");
+        return;
+    }
 
-const countEl = document.getElementById("todo-count");
+    let difficulty = "";
 
-const filterButtons = document.querySelectorAll(".filter");
+    if (hours <= 2) {
+        difficulty = "easy";
+    } else if (hours <= 5) {
+        difficulty = "medium";
+    } else {
+        difficulty = "hard";
+    }
 
-const toggleAllBtn = document.getElementById("toggle-all");
+    const task = document.createElement("div");
+    task.className = "task";
 
-const clearCompletedBtn = document.getElementById("clear-completed");
+    task.innerHTML = `
+        <input type="checkbox">
+        <label>${taskName}</label>
+        <span class="difficulty ${difficulty}">
+            ${difficulty.charAt(0).toUpperCase() + difficulty.slice(1)} · ${hours}h
+        </span>
+        <button type="button" class="delete_button">×</button>
+    `;
 
-/* Functions */
-function getDifficulty(hours) {
-    if (hours > 5) return "Hard";
-    if (hours > 2) return "Medium";
-    return "Easy";
-}
+    taskList.appendChild(task);
 
-function createTodoElement(todo) {
-    const li = document.createElement("li");
-    li.className = "todo-item" + (todo.completed ? " completed" : "");
-    li.dataset.id = todo.id;
+    taskInput.value = "";
+    hoursInput.value = "0";
 
-    const checkbox = document.createElement("input");
-    checkbox.type = "checkbox";
-    checkbox.checked = todo.completed;
+    updateFooter();
+});
 
-    const text = document.createElement("span");
-    text.className = "todo-text";
-    text.textContent = todo.text;
+markAllButton.addEventListener("click", function() {
+    const checkboxes = taskList.querySelectorAll(
+        'input[type="checkbox"]'
+    );
 
-    const del = document.createElement("button");
-    del.type = "button";
-    del.className = "delete-btn";
-    del.textContent = "×";
-
-    li.append(checkbox, text);
-
-    const hours = typeof todo.hours === "number" ? todo.hours : 0;
-    const difficulty = getDifficulty(hours);
-    const label = document.createElement("span");
-    label.className = `difficulty difficulty-${difficulty.toLowerCase()}`;
-    label.textContent = `${difficulty} · ${hours}h`;
-    li.append(label);
-
-    li.append(del);
-    return li;
-}
-
-function render() {
-    const items = visibleTodos();
-    list.replaceChildren(...items.map(createTodoElement));
-
-    const remaining = todos.filter((t) => !t.completed).length;
-    const hoursLeft = totalHoursLeft();
-    countEl.textContent =
-        `${remaining} item${remaining === 1 ? "" : "s"} left | ` +
-        `${hoursLeft} hour${hoursLeft === 1 ? "" : "s"} remaining`;
-
-    filterButtons.forEach((btn) => {
-        const active = btn.dataset.filter === currentFilter;
-        btn.classList.toggle("active", active);
+    checkboxes.forEach(function(checkbox) {
+        checkbox.checked = true;
     });
 
-    toggleAllBtn.hidden = todos.length === 0;
-    toggleAllBtn.textContent = todos.length > 0 && todos.every((t) => t.completed) ? "Mark all active" : "Mark all done";
+    updateFooter();
+});
 
-    const hasCompleted = todos.some((t) => t.completed);
-    clearCompletedBtn.hidden = !hasCompleted;
-}
+taskList.addEventListener("click", function(event) {
+    if (event.target.classList.contains("delete_button")) {
+        event.target.parentElement.remove();
+        updateFooter();
+    }
 
-function addTodo(text, hours) {
-    todos.push({
-        id: Date.now().toString(36) + Math.random().toString(36).slice(2, 6),
-        text,
-        hours,
-        completed: false,
+    if (event.target.type === "checkbox") {
+        updateFooter();
+    }
+});
+clearButton.addEventListener("click", function() {
+    const completedTasks = taskList.querySelectorAll(
+        'input[type="checkbox"]:checked'
+    );
+
+    completedTasks.forEach(function(checkbox) {
+        checkbox.parentElement.remove();
     });
 
-    render();
-}
+    updateFooter();
+});
 
-function parseHours(value) {
-    const parsed = parseFloat(value);
-    return Number.isFinite(parsed) && parsed > 0 ? parsed : 0;
-}
+filterButtons.forEach(function(button) {
+    button.addEventListener("click", function() {
 
-function deleteTodo(id) {
-    todos = todos.filter((t) => t.id !== id);
-    render();
-}
+        filterButtons.forEach(function(btn) {
+            btn.classList.remove("selected");
+        });
 
-function toggleTodo(id) {
-    const todo = todos.find((t) => t.id === id);
-    if (todo) todo.completed = !todo.completed;
-    render();
-}
+        button.classList.add("selected");
 
-function totalHoursLeft() {
-    let total = 0;
-    for (const todo of todos) {
-        if (!todo.completed && typeof todo.hours === "number") {
-            total += todo.hours;
+        const filter = button.textContent.trim();
+
+        const tasks = taskList.querySelectorAll(".task");
+
+        tasks.forEach(function(task) {
+            const checkbox = task.querySelector('input[type="checkbox"]');
+
+            if (filter === "All") {
+                task.style.display = "flex";
+            } else if (filter === "Pending") {
+                task.style.display = checkbox.checked ? "none" : "flex";
+            } else if (filter === "Finished") {
+                task.style.display = checkbox.checked ? "flex" : "none";
+            }
+        });
+    });
+});
+function updateFooter() {
+    const tasks = taskList.querySelectorAll(".task");
+
+    let remaining = 0;
+    let totalHours = 0;
+
+    tasks.forEach(function(task) {
+        const checkbox = task.querySelector('input[type="checkbox"]');
+        const difficulty = task.querySelector(".difficulty");
+
+        const hours = parseInt(difficulty.textContent.match(/\d+/)[0]);
+
+        totalHours += hours;
+
+        if (!checkbox.checked) {
+            remaining++;
+        }
+    });
+
+    document.querySelector("footer p").textContent =
+        remaining + " tasks remaining · " + totalHours + " hours total";
+}
+taskList.addEventListener("dblclick", function(event) {
+    if (event.target.tagName === "LABEL") {
+
+        const newTask = prompt("Edit your task:", event.target.textContent);
+
+        if (newTask !== null && newTask.trim() !== "") {
+            event.target.textContent = newTask.trim();
         }
     }
-    return total;
-}
-
-function visibleTodos() {
-    if (currentFilter === "active") return todos.filter((t) => !t.completed);
-    if (currentFilter === "completed") return todos.filter((t) => t.completed);
-    return todos;
-}
-
-function toggleAll() {
-    const allDone = todos.length > 0 && todos.every((t) => t.completed);
-    todos.forEach((t) => (t.completed = !allDone));
-    render();
-}
-
-function clearCompleted() {
-    todos = todos.filter((t) => !t.completed);
-    render();
-}
-
-function editTodo(id, text) {
-    const todo = todos.find((t) => t.id === id);
-    if (!todo) return;
-    if (text) {
-        todo.text = text;
-    } else {
-        todos = todos.filter((t) => t.id !== id);
-    }
-    render();
-}
-
-function editHours(id, hours) {
-    const todo = todos.find((t) => t.id === id);
-    if (todo) todo.hours = hours;
-    render();
-}
-
-function editInPlace(targetEl, editInput, onSave) {
-    let finished = false;
-    const finish = (save) => {
-        if (finished) return;
-        finished = true;
-        if (save) onSave(editInput.value);
-        else render();
-    };
-
-    editInput.addEventListener("keydown", (e) => {
-        if (e.key === "Enter") finish(true);
-        else if (e.key === "Escape") finish(false);
-    });
-    editInput.addEventListener("blur", () => finish(true));
-
-    targetEl.replaceWith(editInput);
-    editInput.focus();
-    editInput.select();
-}
-
-function startEditingText(li) {
-    const id = li.dataset.id;
-    const todo = todos.find((t) => t.id === id);
-    const textEl = li.querySelector(".todo-text");
-    if (!todo || !textEl) return;
-
-    const editInput = document.createElement("input");
-    editInput.type = "text";
-    editInput.className = "edit-input";
-    editInput.value = todo.text;
-    editInput.maxLength = 200;
-    editInput.setAttribute("aria-label", "Edit task");
-
-    editInPlace(textEl, editInput, (value) => editTodo(id, value.trim()));
-}
-
-function startEditingHours(li) {
-    const id = li.dataset.id;
-    const todo = todos.find((t) => t.id === id);
-    const labelEl = li.querySelector(".difficulty");
-    if (!todo || !labelEl) return;
-
-    const editInput = document.createElement("input");
-    editInput.type = "number";
-    editInput.className = "edit-input edit-hours";
-    editInput.min = "0";
-    editInput.step = "0.25";
-    editInput.value = typeof todo.hours === "number" ? todo.hours : 0;
-    editInput.setAttribute("aria-label", "Edit hours estimate");
-
-    editInPlace(labelEl, editInput, (value) => editHours(id, parseHours(value)));
-}
-
-
-/* Event Listeners */
-form.addEventListener("submit", (e) => {
-    e.preventDefault();
-    const text = input.value.trim();
-    const hours = parseHours(hoursInput.value);
-    if (!text) return;
-    addTodo(text, hours);
-    input.value = "";
-    hoursInput.value = "";
-    input.focus();
 });
 
-list.addEventListener("click", (e) => {
-    if (e.target.matches(".delete-btn")) {
-        deleteTodo(e.target.closest(".todo-item").dataset.id);
-    }
-});
-
-list.addEventListener("change", (e) => {
-    if (e.target.matches('input[type="checkbox"]')) {
-        toggleTodo(e.target.closest(".todo-item").dataset.id);
-    }
-});
-
-filterButtons.forEach((btn) => {
-    btn.addEventListener("click", () => {
-        currentFilter = btn.dataset.filter;
-        render();
-    });
-});
-
-toggleAllBtn.addEventListener("click", toggleAll);
-
-clearCompletedBtn.addEventListener("click", clearCompleted);
-
-list.addEventListener("dblclick", (e) => {
-    if (e.target.matches(".todo-text")) {
-        startEditingText(e.target.closest(".todo-item"));
-    } else if (e.target.matches(".difficulty")) {
-        startEditingHours(e.target.closest(".todo-item"));
-    }
-});
-
-render();
+updateFooter();
